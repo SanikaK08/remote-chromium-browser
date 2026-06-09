@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Browser Remote - MVP</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 20px }
+      #screen { border: 1px solid #ccc; max-width: 100%; cursor: crosshair }
+      #controls { margin-bottom: 10px }
+    </style>
+  </head>
+  <body>
+    <div id="controls">
+      <button id="start">Start Browser</button>
+      <button id="stop" disabled>Stop Browser</button>
+      <span id="session"></span>
+    </div>
+
+    <div>
+      <img id="screen" src="" alt="browser screen" />
+    </div>
+
+    <script>
+      let ws = null;
+      let sessionId = null;
+      const startBtn = document.getElementById('start');
+      const stopBtn = document.getElementById('stop');
+      const sessionSpan = document.getElementById('session');
+      const img = document.getElementById('screen');
+
+      startBtn.onclick = async () => {
+        const res = await fetch('/browser/start', { method: 'POST' });
+        const json = await res.json();
+        sessionId = json.session_id;
+        sessionSpan.textContent = ' session: ' + sessionId;
+        startBtn.disabled = true; stopBtn.disabled = false;
+        connectWS();
+      };
+
+      stopBtn.onclick = async () => {
+        await fetch('/browser/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({session_id: sessionId}) });
+        if (ws) ws.close();
+        sessionId = null; sessionSpan.textContent = '';
+        img.src = '';
+        startBtn.disabled = false; stopBtn.disabled = true;
+      };
+
+      function connectWS(){
+        ws = new WebSocket('ws://' + location.host + '/ws/frontend/' + sessionId);
+        ws.onopen = () => console.log('ws open');
+        ws.onmessage = (ev) => {
+          try {
+            const data = JSON.parse(ev.data);
+            if (data.type === 'frame') {
+              img.src = data.data;
+            }
+          } catch(e){ console.warn(e); }
+        };
+        img.onclick = (e) => {
+          const rect = img.getBoundingClientRect();
+          const x = Math.floor((e.clientX - rect.left) * (img.naturalWidth / rect.width));
+          const y = Math.floor((e.clientY - rect.top) * (img.naturalHeight / rect.height));
+          const payload = JSON.stringify({ type: 'event', event: { action: 'click', x, y } });
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(payload);
+        };
+        // keyboard events
+        window.addEventListener('keydown', (e) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          const payload = JSON.stringify({ type: 'event', event: { action: 'keypress', key: e.key } });
+          ws.send(payload);
+        });
+      }
+    </script>
+  </body>
+</html>

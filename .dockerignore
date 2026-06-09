@@ -1,0 +1,15 @@
+**/.git
+**/.gitignore
+**/.dockerignore
+**/.vscode
+**/.idea
+
+# Python dependencies and cache
+**/__pycache__
+**/.venv
+**/venv
+**/*.pyc
+
+# Frontend dependencies and builds
+**/node_modules
+**/dist
